@@ -82,7 +82,7 @@ wire CS_DSW0 = (CPUAD[15:8] ==  8'hF2  ) & CPUMX;
 wire CS_DSW1 = (CPUAD[15:8] ==  8'hF4  ) & CPUMX;
 
 // FES: use a header suffix staged by the DE25 shell.
-`include "rtl/HIDDEF.vh"
+`include "HIDDEF.vh" // FES: Quartus resolves includes relative to this RTL file.
 wire [7:0]	ISYS = ~{`none,`none,`none,`P2ST,`P1ST,`none,`COIN2,`COIN1};
 wire [7:0]	IP01 = ~{`none,`none,`P1TB,`P1TA,`P1DW,`P1UP,`P1RG,`P1LF};
 wire [7:0]	IP02 = ~{`none,`none,`P2TB,`P2TA,`P2DW,`P2UP,`P2RG,`P2LF};
