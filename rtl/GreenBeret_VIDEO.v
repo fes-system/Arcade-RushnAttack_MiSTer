@@ -191,6 +191,8 @@ SPCHIP_ROM	spchip( ~VCLKx8, SPCA, SPCD, DLCL,DLAD,DLDT,DLEN );
 wire [7:0]	pix	= {color,(lx[0] ? SPCD[4:7]:SPCD[0:3])};
 
 
+// FES: declare the signal before its first use in Quartus Pro.
+wire			wre = xcnt[4];
 `define SPRITES 8'h30
 
 always @( posedge VCLKx8 ) begin
@@ -247,7 +249,6 @@ end
 assign SATA = {sano,saof};
 
 
-wire			wre = xcnt[4];
 wire			sid = SPVP[0];
 wire [8:0]	wpx = px+xcnt[3:0];
 

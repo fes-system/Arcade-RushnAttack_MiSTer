@@ -91,29 +91,5 @@ end
 endmodule
 
 
-module LineBuf
-(
-	input				WCL,
-	input				WEN,
-	input	 [9:0]	WAD,
-	input  [3:0]	WDT,
-
-	input				RCL,
-	input				RWE,
-	input  [9:0]	RAD,
-	output [3:0]	RDT
-);
-
-wire [3:0] dum;
-
-DPRAM1024_4 ramcore
-(
-	WAD, RAD,
-	WCL, RCL,
-	WDT, 4'h0,
-	WEN, RWE,
-	dum, RDT
-);
-
-endmodule
+// FES: LineBuf now infers the sprite RAM in fes_linebuf.v for Agilex 5.
 
