@@ -10,10 +10,14 @@ module FES_MRAM4096 (
     input clk, input cpuclk, input cpu_ce,
     input [11:0] cpu_addr, input cpu_cs, input cpu_wr, input [7:0] cpu_data,
     input hs_access, input [11:0] hs_addr, input hs_wr, input [7:0] hs_data,
-    output reg [7:0] port_data,
-    input [11:0] video_addr, output reg [7:0] video_data
+    output wire [7:0] port_data,
+    input [11:0] video_addr, output wire [7:0] video_data
 );
 reg [7:0] core [0:4095];
+reg [7:0] port_raw, video_raw, port_bypass_data, video_bypass_data;
+reg port_bypass, video_bypass;
+assign port_data = port_bypass ? port_bypass_data : port_raw;
+assign video_data = video_bypass ? video_bypass_data : video_raw;
 reg hs_before, cpu_was_low, cpu_edge, hs_wr_before, cpu_wr_before, cpu_cs_before;
 reg [11:0] hs_addr_before, cpu_addr_before;
 reg [7:0] hs_data_before, cpu_data_before;
@@ -53,9 +57,11 @@ always @(negedge clk) begin
     if (pending_write) pending_write <= 1'b0;
     else if (port_en) begin
         if (port_wr) begin end
-        else if (handoff_write && port_addr == hs_addr_before)
-            port_data <= hs_data_before;
-        else port_data <= core[ram_write_addr];
+        else begin
+            port_raw <= core[ram_write_addr];
+            port_bypass <= handoff_write && port_addr == hs_addr_before;
+            port_bypass_data <= hs_data_before;
+        end
     end
     if (defer_cpu_write) begin
         pending_write <= 1'b1;
@@ -66,16 +72,21 @@ always @(negedge clk) begin
         pending_addr <= hs_addr_before;
         pending_data <= hs_data_before;
     end
+end
+// Keep the video read in its own port process for dual-port RAM inference.
+always @(negedge clk) begin
+    video_raw <= core[video_addr];
+    video_bypass <= 1'b1;
     if (defer_cpu_write && cpu_addr_before == video_addr)
-        video_data <= cpu_data_before;
+        video_bypass_data <= cpu_data_before;
     else if (!pending_write && port_en && port_wr && port_addr == video_addr)
-        video_data <= port_in;
+        video_bypass_data <= port_in;
     else if (handoff_write && hs_addr_before == video_addr)
-        video_data <= hs_data_before;
+        video_bypass_data <= hs_data_before;
     else if (pending_write && pending_addr == video_addr)
-        video_data <= pending_data;
+        video_bypass_data <= pending_data;
     else
-        video_data <= core[video_addr];
+        video_bypass <= 1'b0;
 end
 endmodule
 
