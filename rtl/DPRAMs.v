@@ -44,15 +44,18 @@ reg [7:0] pending_data;
 wire handoff_write = cpu_handoff && hs_wr_before;
 wire handoff_overwritten = cpu_wr_before && cpu_addr_before == hs_addr_before;
 wire defer_hs_write = handoff_write && !handoff_overwritten;
+wire ram_write = pending_write || (port_en && port_wr);
+wire [11:0] ram_write_addr = pending_write ? pending_addr : port_addr;
+wire [7:0] ram_write_data = pending_write ? pending_data : port_in;
 always @(negedge clk) begin
-    if (pending_write) begin
-        core[pending_addr] <= pending_data;
-        pending_write <= 1'b0;
-    end else if (port_en) begin
-        if (port_wr) core[port_addr] <= port_in;
+    // One write port lets Quartus infer the physical dual-port RAM.
+    if (ram_write) core[ram_write_addr] <= ram_write_data;
+    if (pending_write) pending_write <= 1'b0;
+    else if (port_en) begin
+        if (port_wr) begin end
         else if (handoff_write && port_addr == hs_addr_before)
             port_data <= hs_data_before;
-        else port_data <= core[port_addr];
+        else port_data <= core[ram_write_addr];
     end
     if (defer_cpu_write) begin
         pending_write <= 1'b1;
