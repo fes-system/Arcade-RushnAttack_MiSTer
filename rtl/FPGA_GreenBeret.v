@@ -125,7 +125,8 @@ module CLKGEN
 	output	clk3M
 );
 
-reg [3:0] clkdiv;
+// FES: explicitly define the divider phase used by the generated clocks.
+reg [3:0] clkdiv = 4'd0;
 always @( posedge clk48M )
 begin
 	clkdiv <= clkdiv+4'd1;
