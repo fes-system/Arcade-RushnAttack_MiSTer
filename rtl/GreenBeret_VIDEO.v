@@ -20,6 +20,7 @@ module VIDEO
 	output [11:0]	POUT,
 
 	input				CPUCL,
+	input            CPUCE,
 	input				CPUMX,
 	input	 [15:0]	CPUAD,
 	input				CPUWR,
@@ -75,19 +76,15 @@ wire  [4:0] ZRMA;
 wire  [7:0] ZRM0, ZRM1;
 wire [15:0] ZRMD = {ZRM1,ZRM0};
 
-// Hiscore mux
-wire 			mram_clk = hs_access ? DLCL : CPUCL;
-wire [11:0]	mram_addr = hs_access ? hs_address[11:0] : CPUAD[11:0];
-wire 			mram_cs = hs_access ? 1'b1 : CS_MRAM;
-wire 			mram_we = hs_access ? hs_write : CPUWR;
-wire [7:0]	mram_di = hs_access ? hs_data_in : CPUWD;
-wire [7:0]	mram_do;
-assign		OD_MRAM = hs_access ? 8'b0 : mram_do;
-assign		hs_data_out = hs_access ? mram_do : 8'b0;
+// FES: use one clock for the shared CPU/high-score port and preserve
+// the original mux edge semantics, including a high-score handoff.
+wire [7:0] mram_do;
+assign OD_MRAM = hs_access ? 8'b0 : mram_do;
+assign hs_data_out = hs_access ? mram_do : 8'b0;
 
 VRAM2048 cram( CPUCL, CPUAD[10:0], CS_CRAM, CPUWR, CPUWD, OD_CRAM, VCLKx4, BGVA, BGCR ); 
 VRAM2048 vram( CPUCL, CPUAD[10:0], CS_VRAM, CPUWR, CPUWD, OD_VRAM, VCLKx4, BGVA, BGVR ); 
-VRAM4096 mram( mram_clk, mram_addr, mram_cs, mram_we, mram_di, mram_do,~VCLKx8, SAAD, SATD );
+FES_MRAM4096 mram( VCLKx8, CPUCL, CPUCE, CPUAD[11:0], CS_MRAM, CPUWR, CPUWD, hs_access, hs_address[11:0], hs_write, hs_data_in, mram_do, SAAD, SATD );
 VRAM32   zrm0( CPUCL, CPUAD[ 4:0], CS_ZRM0, CPUWR, CPUWD, OD_ZRM0, VCLKx4, ZRMA, ZRM0 ); 
 VRAM32   zrm1( CPUCL, CPUAD[ 4:0], CS_ZRM1, CPUWR, CPUWD, OD_ZRM1, VCLKx4, ZRMA, ZRM1 ); 
 
@@ -191,6 +188,8 @@ SPCHIP_ROM	spchip( ~VCLKx8, SPCA, SPCD, DLCL,DLAD,DLDT,DLEN );
 wire [7:0]	pix	= {color,(lx[0] ? SPCD[4:7]:SPCD[0:3])};
 
 
+// FES: declare the signal before its first use in Quartus Pro.
+wire			wre = xcnt[4];
 `define SPRITES 8'h30
 
 always @( posedge VCLKx8 ) begin
@@ -247,7 +246,6 @@ end
 assign SATA = {sano,saof};
 
 
-wire			wre = xcnt[4];
 wire			sid = SPVP[0];
 wire [8:0]	wpx = px+xcnt[3:0];
 

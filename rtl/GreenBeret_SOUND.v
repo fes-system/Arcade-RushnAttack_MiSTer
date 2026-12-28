@@ -30,12 +30,14 @@ always @( posedge CPUCL or posedge reset ) begin
 	end
 end
 
-wire sndclk;
-sndclkgen scgen( dacclk, sndclk );
+// FES: preserve the fractional oscillator phase while using its rising
+// transitions as enables on the master clock's falling edge.
+wire sndclk, snd_tick;
+sndclkgen scgen( dacclk, sndclk, snd_tick );
 
 
 wire [3:0] sndmask = pause ? 4'b0000 : 4'b1111;
-SN76496 sgn( sndclk, CPUCL, reset, CS_SNDWR, CPUWR, SNDLATCH, sndmask, SNDOUT );
+SN76496 sgn( dacclk, snd_tick, CPUCL, reset, CS_SNDWR, CPUWR, SNDLATCH, sndmask, SNDOUT, , );
 
 endmodule
 
@@ -44,9 +46,10 @@ endmodule
    Clock Generator
      in: 50000000Hz -> out: 1600000Hz
 */
-module sndclkgen( input in, output reg out );
-reg [6:0] count;
+module sndclkgen( input in, output reg out = 1'b0, output reg tick = 1'b0 );
+reg [6:0] count = 7'd0;
 always @( posedge in ) begin
+        tick <= (count > 7'd117) && !out;
         if (count > 7'd117) begin
                 count <= count - 7'd117;
                 out <= ~out;

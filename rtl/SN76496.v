@@ -3,6 +3,7 @@
 module SN76496
 (
 	input			     clk,
+	input                  tick,
 	input				  cpuclk,
 	input				  reset,
 	input				  ce,
@@ -49,13 +50,25 @@ reg  [5:0]	fv0, fv1, fv2, fv3;
 reg  [5:0] _fv0,_fv1,_fv2,_fv3;
 reg			fo0, fo1, fo2;
 
+// FES: the original derived sound edge and CPU edge can occur in the
+// same master-clock update. Sample CPU-written state before that update so
+// the sound enable observes the same pre-write values at the falling edge.
+reg [2:0] sound_nzc;
+reg [9:0] sound_fq0, sound_fq1, sound_fq2;
+reg [5:0] sound_fv0, sound_fv1, sound_fv2, sound_fv3;
+always @(posedge clk) begin
+    sound_nzc <= nzc;
+    sound_fq0 <= fq0; sound_fq1 <= fq1; sound_fq2 <= fq2;
+    sound_fv0 <= _fv0; sound_fv1 <= _fv1;
+    sound_fv2 <= _fv2; sound_fv3 <= _fv3;
+end
 reg  [15:0] rng = `RNGINI;
-wire [15:0] rfb = rng[0] ? ( nzc[2] ? `RNGFB1 : `RNGFB0 ) : 16'h0;
+wire [15:0] rfb = rng[0] ? ( sound_nzc[2] ? `RNGFB1 : `RNGFB0 ) : 16'h0;
 
-wire  [1:0] nfq = nzc[1:0];
+wire  [1:0] nfq = sound_nzc[1:0];
 wire [10:0] fq3 = ( nfq == 2'b00 ) ? 11'd64  :
 				 	   ( nfq == 2'b01 ) ? 11'd128 :
-					   ( nfq == 2'b10 ) ? 11'd256 : fq2;
+					   ( nfq == 2'b10 ) ? 11'd256 : sound_fq2;
 reg  [10:0] fc3;
 wire			fo3 = rng[0];
 
@@ -108,7 +121,7 @@ always @( posedge cpuclk or posedge reset ) begin
 end
 	
 
-always @( posedge clk or posedge reset ) begin
+always @( negedge clk or posedge reset ) begin
 	// Reset
 	if ( reset ) begin
 		sndout <= 0;
@@ -126,31 +139,31 @@ always @( posedge clk or posedge reset ) begin
 		clks <= 0;
 		rng  <= `RNGINI;
 	end
-	else begin
+	else if (tick) begin
 
 		// OSCs update
 		clks <= clks+3'd1;
 		if ( clks == 0 ) begin
 
-			fv0 <= _fv0;
-			fv1 <= _fv1;
-			fv2 <= _fv2;
-			fv3 <= _fv3;
+			fv0 <= sound_fv0;
+			fv1 <= sound_fv1;
+			fv2 <= sound_fv2;
+			fv3 <= sound_fv3;
 
 			if ( fc0 == 0 ) begin
-				fc0 <=  fq0;
+				fc0 <=  sound_fq0;
 				fo0 <= ~fo0;
 			end
 			else fc0 <= fc0-10'd1;
 			
 			if ( fc1 == 0 ) begin
-				fc1 <=  fq1;
+				fc1 <=  sound_fq1;
 				fo1 <= ~fo1;
 			end
 			else fc1 <= fc1-10'd1;
 
 			if ( fc2 == 0 ) begin
-				fc2 <=  fq2;
+				fc2 <=  sound_fq2;
 				fo2 <= ~fo2;
 			end
 			else fc2 <= fc2-10'd1;

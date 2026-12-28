@@ -41,8 +41,8 @@ module FPGA_GreenBeret
 );
 
 // Clocks
-wire clk24M, clk12M, clk6M, clk3M;
-CLKGEN clks( clk48M, pause, clk24M, clk12M, clk6M, clk3M );
+wire clk24M, clk12M, clk6M, clk3M, cpu_ce;
+CLKGEN clks( clk48M, pause, clk24M, clk12M, clk6M, clk3M, cpu_ce );
 
 wire   VCLKx8 = clk48M;
 wire   VCLKx4 = clk24M;
@@ -84,7 +84,7 @@ VIDEO vid
 	PH, PV, 1'b0, 1'b0,
 	PCLK, POUT,
 
-	CPUCL,
+	CPUCL, cpu_ce,
 	CPUMX, CPUAD,
 	CPUWR, CPUWD,
 	VIDDV, VIDRD,
@@ -122,10 +122,12 @@ module CLKGEN
 	output	clk24M,
 	output	clk12M,
 	output	clk6M,
-	output	clk3M
+	output	clk3M,
+	output cpu_ce
 );
 
-reg [3:0] clkdiv;
+// FES: explicitly define the divider phase used by the generated clocks.
+reg [3:0] clkdiv = 4'd0;
 always @( posedge clk48M )
 begin
 	clkdiv <= clkdiv+4'd1;
@@ -135,6 +137,7 @@ assign clk24M = clkdiv[0];
 assign clk12M = clkdiv[1];
 assign clk6M  = clkdiv[2];
 assign clk3M  = clkdiv[3];
+assign cpu_ce = (clkdiv == 4'hf);
 
 endmodule
 
